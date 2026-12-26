@@ -1,0 +1,48 @@
+{
+  "manifest_version": 1,
+  "key": "dev.incident-copilot",
+  "name": "Incident Copilot",
+  "description": "Incident assistant with read-only keyword search over self-authored demonstration runbooks. Vector search, generation, drafts and ticket submission are not implemented yet.",
+  "version": "0.1.0",
+  "author": { "name": "wengluo2021" },
+  "scopes": ["issues:read", "net:incident.example.com"],
+  "contributes": {
+    "surfaces": [
+      {
+        "key": "incident",
+        "type": "issue_panel",
+        "name": "Incident Copilot",
+        "entry": "ui/main.js",
+        "platforms": ["web", "desktop"]
+      }
+    ],
+    "hooks": [
+      {
+        "key": "search_runbook",
+        "name": "Search incident runbooks",
+        "description": "Finds source fragments in the demonstration runbooks using keywords. Results are references, not confirmed root causes.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "query": { "type": "string", "minLength": 2, "maxLength": 500 },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 10, "default": 5 }
+          },
+          "required": ["query"],
+          "additionalProperties": false
+        },
+        "triggers": ["ui", "manual"],
+        "transport": { "type": "http", "url": "https://incident.example.com/hooks/incident" },
+        "timeout_ms": 8000
+      },
+      {
+        "key": "get_incident",
+        "name": "Check incident service",
+        "description": "Returns scaffold status for the issue in scope without reading or writing external systems.",
+        "input_schema": { "type": "object", "properties": {}, "additionalProperties": false },
+        "triggers": ["ui", "manual"],
+        "transport": { "type": "http", "url": "https://incident.example.com/hooks/incident" },
+        "timeout_ms": 8000
+      }
+    ]
+  }
+}

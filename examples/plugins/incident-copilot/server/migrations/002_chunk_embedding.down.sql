@@ -1,0 +1,10 @@
+ALTER TABLE IF EXISTS incident_runbook_chunk
+    DROP CONSTRAINT IF EXISTS incident_chunk_embedding_complete,
+    DROP COLUMN IF EXISTS embedding,
+    DROP COLUMN IF EXISTS embedding_model,
+    DROP COLUMN IF EXISTS embedding_revision,
+    DROP COLUMN IF EXISTS embedding_quantization,
+    DROP COLUMN IF EXISTS embedding_processing,
+    DROP COLUMN IF EXISTS embedding_artifact_sha256,
+    DROP COLUMN IF EXISTS embedding_input_hash,
+    DROP COLUMN IF EXISTS embedded_at;

@@ -1,0 +1,33 @@
+{
+  "name": "@multica/incident-copilot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "package": "pnpm build && node scripts/package.mjs",
+    "start": "node --env-file-if-exists=.env dist/server/index.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "db:migrate": "node --env-file-if-exists=.env --experimental-strip-types server/src/migrate-cli.ts",
+    "runbooks:import": "node --env-file-if-exists=.env --experimental-strip-types server/src/import-runbooks-cli.ts",
+    "runbooks:inspect": "node --experimental-strip-types server/src/inspect-runbooks.ts",
+    "runbooks:search": "node --experimental-strip-types server/src/search-runbooks-cli.ts",
+    "test": "node --experimental-strip-types --test --test-concurrency=1 server/src/*.test.ts"
+  },
+  "dependencies": {
+    "@multica/plugin-sdk": "workspace:*",
+    "pg": "catalog:",
+    "yaml": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@multica/eslint-config": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "esbuild": "catalog:",
+    "eslint": "catalog:",
+    "jszip": "^3.10.2",
+    "typescript": "catalog:"
+  }
+}
