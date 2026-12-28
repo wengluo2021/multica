@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "key": "dev.incident-copilot",
   "name": "Incident Copilot",
-  "description": "Incident assistant with read-only keyword search over self-authored demonstration runbooks. Vector search, generation, drafts and ticket submission are not implemented yet.",
+  "description": "Incident assistant with hybrid retrieval, cited suggestions and versioned drafts for human review.",
   "version": "0.1.0",
   "author": { "name": "wengluo2021" },
   "scopes": ["issues:read", "net:incident.example.com"],
@@ -18,13 +18,78 @@
     ],
     "hooks": [
       {
+        "key": "submit_ticket",
+        "name": "Approve ticket submission",
+        "description": "Freezes the human-approved draft and creates a persistent local simulation ticket. Never creates a Jira ticket.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "approvedVersion": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+            "confirmed": { "type": "boolean", "const": true }
+          },
+          "required": ["approvedVersion", "confirmed"], "additionalProperties": false
+        },
+        "triggers": ["ui", "manual"],
+        "transport": { "type": "http", "url": "https://incident.example.com/hooks/incident" },
+        "timeout_ms": 8000
+      },
+      {
+        "key": "get_ticket_status",
+        "name": "Read ticket submission ledger",
+        "description": "Queries the host-scoped local simulation ticket and reconciles uncertain creation by correlation key without resending.",
+        "input_schema": { "type": "object", "properties": {}, "additionalProperties": false },
+        "triggers": ["ui", "manual"],
+        "transport": { "type": "http", "url": "https://incident.example.com/hooks/incident" },
+        "timeout_ms": 8000
+      },
+      {
+        "key": "save_draft",
+        "name": "Save versioned incident draft",
+        "description": "Saves an immutable draft snapshot only when the expected version matches. Returns the current draft on conflict.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "expectedVersion": { "type": "integer", "minimum": 0, "maximum": 2147483646 },
+            "content": {
+              "type": "object",
+              "properties": {
+                "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+                "description": { "type": "string", "minLength": 1, "maxLength": 10000 },
+                "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
+                "source": { "type": ["object", "null"] }
+              },
+              "required": ["title", "description", "priority", "source"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["expectedVersion", "content"], "additionalProperties": false
+        },
+        "triggers": ["ui", "manual"],
+        "transport": { "type": "http", "url": "https://incident.example.com/hooks/incident" },
+        "timeout_ms": 8000
+      },
+      {
+        "key": "generate_advice",
+        "name": "Generate cited troubleshooting suggestions",
+        "description": "Uses hybrid retrieval and a configured generation provider to propose cited checks for human review. Does not perform remediation.",
+        "input_schema": {
+          "type": "object",
+          "properties": { "query": { "type": "string", "minLength": 2, "maxLength": 500 } },
+          "required": ["query"], "additionalProperties": false
+        },
+        "triggers": ["ui", "manual"],
+        "transport": { "type": "http", "url": "https://incident.example.com/hooks/incident" },
+        "timeout_ms": 12000
+      },
+      {
         "key": "search_runbook",
         "name": "Search incident runbooks",
-        "description": "Finds source fragments in the demonstration runbooks using keywords. Results are references, not confirmed root causes.",
+         "description": "Search demonstration runbooks using keywords, vectors or RRF hybrid retrieval. Results are candidate references, not confirmed root causes.",
         "input_schema": {
           "type": "object",
           "properties": {
             "query": { "type": "string", "minLength": 2, "maxLength": 500 },
+            "mode": { "type": "string", "enum": ["keyword", "vector", "hybrid"], "default": "keyword" },
             "limit": { "type": "integer", "minimum": 1, "maximum": 10, "default": 5 }
           },
           "required": ["query"],
@@ -36,9 +101,9 @@
       },
       {
         "key": "get_incident",
-        "name": "Check incident service",
-        "description": "Returns scaffold status for the issue in scope without reading or writing external systems.",
-        "input_schema": { "type": "object", "properties": {}, "additionalProperties": false },
+        "name": "Read incident draft",
+        "description": "Reads the latest draft or an immutable revision for the host-scoped issue.",
+        "input_schema": { "type": "object", "properties": { "version": { "type": "integer", "minimum": 1, "maximum": 2147483647 } }, "additionalProperties": false },
         "triggers": ["ui", "manual"],
         "transport": { "type": "http", "url": "https://incident.example.com/hooks/incident" },
         "timeout_ms": 8000

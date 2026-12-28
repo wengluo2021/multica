@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
 import { chunkRunbook, loadRunbooks, parseRunbook } from "./runbooks.ts";
 
 const header = `---
@@ -14,14 +15,22 @@ updated: 2026-12-24
 # 测试手册
 `;
 
-test("six demonstration runbooks preserve steps, exact source and deterministic output", async () => {
+test("fifty demonstration runbooks preserve steps, exact source and deterministic output", async () => {
   const books = await loadRunbooks(fileURLToPath(new URL("../../runbooks/", import.meta.url)));
-  assert.equal(books.length, 6);
+  assert.equal(books.length, 50);
   const ids = new Set<string>();
   for (const book of books) {
     const chunks = chunkRunbook(book);
     assert.deepEqual(chunks, chunkRunbook(book));
     assert.equal(chunks.filter((chunk) => chunk.stepId).length, 3);
+    for (const heading of ["适用现象", "需要收集的信息", "排查步骤", "处理建议与操作条件", "恢复验证", "关联资料"]) {
+      assert.ok(book.raw.includes(`## ${heading}\n`), `${book.source}: ${heading}`);
+    }
+    for (const link of book.raw.matchAll(/\]\(([a-z0-9-]+\.md)\)/g)) {
+      const target = books.find((entry) => entry.source === `runbooks/${link[1]}`);
+      assert.ok(target, `${book.source}: missing ${link[1]}`);
+      assert.notEqual(target.documentId, book.documentId);
+    }
     for (const chunk of chunks) {
       assert.ok(!ids.has(chunk.chunkId));
       ids.add(chunk.chunkId);
@@ -32,6 +41,17 @@ test("six demonstration runbooks preserve steps, exact source and deterministic 
       assert.equal(chunk.oversized, false);
       assert.match(chunk.contentHash, /^[a-f0-9]{64}$/);
     }
+  }
+});
+
+test("original v1 source bytes remain unchanged after corpus expansion", async () => {
+  const config = JSON.parse(await readFile(new URL("../../evals/retrieval-config.v1.json", import.meta.url), "utf8"));
+  const books = await loadRunbooks(fileURLToPath(new URL("../../runbooks/", import.meta.url)));
+  for (const expected of config.inputs.documents) {
+    const book = books.find((entry) => entry.documentId === expected.documentId);
+    assert.ok(book);
+    assert.equal(book.contentHash, expected.sha256);
+    assert.equal(book.source, expected.source);
   }
 });
 

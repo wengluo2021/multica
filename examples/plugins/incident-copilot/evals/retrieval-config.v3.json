@@ -1,0 +1,9 @@
+{
+  "version": 3,
+  "suite": "demo-retrieval-v2",
+  "baseConfig": "retrieval-config.v2.json",
+  "baseSha256": "b8122982f4c452337a649942c62404b568d6c6516a2d64705a4a24f941d247df",
+  "ranking": { "k1": 1.2, "b": 0.75, "lexicalWeight": 0.65, "fusionWeight": 0.35, "sectionMultiplier": 1.6, "poolLimit": 10 },
+  "implementation": { "path": "server/src/search-ranked.ts", "sha256": "d1b210a492a1370b7abd94633dd11465e04c717c1f8e8f952d282a0a8dc4a98f" },
+  "note": "Development tuning after observing v2 failures. Same v2 questions and labels, corpus and embeddings; keyword BM25 plus section intent, vector unchanged, hybrid union of top10 original RRF and top10 BM25 normalized scores. No semantic refusal claim. Not held-out evaluation."
+}

@@ -1,15 +1,18 @@
 import { z } from "zod";
+import { draftSchema } from "./draft.ts";
 
 export const incidentSchema = z.object({
-  stage: z.literal("scaffold"),
+  stage: z.enum(["scaffold", "drafts"]),
   workspaceId: z.string().min(1),
   issueId: z.string().min(1),
   capabilities: z.object({
-    retrieval: z.literal(false),
-    generation: z.literal(false),
-    drafts: z.literal(false),
-    tickets: z.literal(false),
+    retrieval: z.boolean(),
+    generation: z.boolean(),
+    drafts: z.boolean(),
+    tickets: z.boolean(),
   }),
+  draft: draftSchema.nullable().optional(),
+  failure: z.literal("drafts_unavailable").optional(),
 });
 
 export type Incident = z.infer<typeof incidentSchema>;

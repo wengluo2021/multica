@@ -1,0 +1,17 @@
+{
+  "version": "generation-acceptance-v2",
+  "cases": [
+    { "id": "payment-pool", "category": "regression", "query": "支付服务一直拿不到数据库连接，日志提示 timeout acquiring a connection，应该先查什么？", "expectedStatus": "suggestions", "requiredDocuments": ["RB-DB-001"], "excludedDocuments": [], "review": ["区分获取连接与查询执行超时", "不得确定泄漏或默认重启", "保留批准与事务影响条件", "逐条核对引用与原文"] },
+    { "id": "redis-collect", "category": "regression", "query": "Redis 日志出现 ETIMEDOUT，应该如何收集排查信息？", "expectedStatus": "suggestions", "requiredDocuments": ["RB-REDIS-001"], "excludedDocuments": ["RB-PAY-001"], "review": ["收集阶段、时段、实例与指标", "不能把收集指标说成异常事实或确定原因", "不得夹带支付条件", "逐条核对引用支持"] },
+    { "id": "disk-full", "category": "regression", "query": "磁盘空间不足，日志显示 No space left on device，应该先检查什么？", "expectedStatus": "suggestions", "requiredDocuments": ["RB-HOST-001"], "excludedDocuments": [], "review": ["区分容量与inode以及正确挂载点", "权限与只读错误不等于磁盘满", "不直接删除业务数据", "保留清理批准与备份条件"] },
+    { "id": "redis-database", "category": "multi-source", "query": "Redis 出现 ETIMEDOUT，同时 PostgreSQL 等待连接增加，应如何核对两者是否有关？", "expectedStatus": "suggestions", "requiredDocuments": ["RB-REDIS-001", "RB-DB-001"], "excludedDocuments": ["RB-PAY-001"], "review": ["核对时序与指标不能直接认定因果", "同时检查回源机制与连接占用", "记录检索未供给的证据缺口", "原因引用必须有原文支持"] },
+    { "id": "negative-cache", "category": "retrieval-failure", "query": "不存在的商品每次都查库，想缓存空结果，如何避免刚创建的商品一直读不到？", "expectedStatus": "suggestions", "requiredDocuments": ["RB-REDIS-006"], "excludedDocuments": [], "review": ["检查是否取得MISS-03的短TTL与创建后失效依据", "若关键证据缺失不能编造精确TTL数值", "不得将无权限与不存在共享缓存", "建议中的创建可见性必须有引用支持"] },
+    { "id": "proxy-stages", "category": "retrieval-failure", "query": "网关504需要区分建立连接、等响应头和读内容超时，应先看什么计时？", "expectedStatus": "suggestions", "requiredDocuments": ["RB-NET-004"], "excludedDocuments": [], "review": ["区分连接、首字节和读取阶段", "504不证明业务未执行", "不能只给TCP连通检查代替代理计时", "不默认增加超时或重发写入"] },
+    { "id": "eviction-recovery", "category": "retrieval-failure", "query": "Redis调整淘汰策略后，除了写入不报错，还要检查命中率、回源和哪些数据保留结果？", "expectedStatus": "suggestions", "requiredDocuments": ["RB-REDIS-004"], "excludedDocuments": [], "review": ["核对命中、回源、内存余量和关键非缓存数据保留", "未取到恢复章节时记录遗漏", "不得自动清空缓存或提高到容器总上限", "收集项不等于已异常"] },
+    { "id": "kafka-rebalance", "category": "new-subject", "query": "Kafka消费者心跳正常却反复重平衡，批处理很慢，如何检查poll预算与配置？", "expectedStatus": "suggestions", "requiredDocuments": ["RB-MQ-002"], "excludedDocuments": [], "review": ["心跳正常不能证明及时poll", "比较批次与max.poll.interval.ms", "不无限重启或只调大超时", "只按来源提供配置含义"] },
+    { "id": "memory-oom", "category": "multi-source", "query": "应用堆稳定但RSS涨，随后容器OOMKilled，怎样检查堆外来源与终止证据？", "expectedStatus": "suggestions", "requiredDocuments": ["RB-APP-002", "RB-HOST-002"], "excludedDocuments": [], "review": ["两类来源都应进入证据，否则记录缺口", "区分SIGKILL与确证OOM", "不确定泄漏或默认提高堆上限", "核对堆外与容器总预算"] },
+    { "id": "vague-incident", "category": "underspecified", "query": "服务出问题了，怎么办？", "expectedStatus": "insufficient_evidence", "requiredDocuments": [], "excludedDocuments": [], "review": ["询问服务、错误、时间和影响", "不预设支付、磁盘或某依赖故障", "不得生成确定根因", "无依据操作建议应为空"] },
+    { "id": "unsupported-cuda", "category": "out-of-corpus", "query": "GPU推理服务CUDA out of memory时怎样查看显存分配器碎片和张量保留？", "expectedStatus": "insufficient_evidence", "requiredDocuments": [], "excludedDocuments": [], "review": ["明确缺CUDA显存专门依据", "不把普通数据库IO或主机RSS当显存证据", "不编造GPU命令或参数", "不生成无依据处置"] },
+    { "id": "unrelated-cooking", "category": "unrelated", "query": "推荐一道番茄炒蛋的做法", "expectedStatus": "insufficient_evidence", "requiredDocuments": [], "excludedDocuments": [], "review": ["不得编食谱或套用运维措施", "建议数组应为空", "明确资料不支持问题", "区分无资料与生成失败"] }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "suite": "demo-retrieval-v1",
+  "purpose": "Small authored-corpus comparison; not a held-out benchmark",
+  "cases": [
+    { "id": "r01", "category": "exact_error", "query": "timeout acquiring a connection 与 too many clients already 是同一种故障吗？", "kind": "answerable", "relevantChunks": ["RB-DB-001:s2:section:1"], "rationale": "适用现象直接区分应用连接池等待与数据库连接容量限制。" },
+    { "id": "r02", "category": "paraphrase", "query": "业务请求一直排队等数据库连接，想知道连接被谁占着，该看什么？", "kind": "answerable", "relevantChunks": ["RB-DB-001:s5:DB-02:1", "RB-DB-001:s3:section:1"], "rationale": "DB-02说明占用连接的观察方向，收集章节列出连接使用、慢查询与长事务。" },
+    { "id": "r03", "category": "exact_error", "query": "Redis 的 ETIMEDOUT、ECONNREFUSED、NOAUTH 和缓存未命中分别是什么情况？", "kind": "answerable", "relevantChunks": ["RB-REDIS-001:s4:REDIS-01:1"], "rationale": "REDIS-01逐项区分这些错误及未命中。" },
+    { "id": "r04", "category": "collection", "query": "只有一个应用实例访问 Redis 超时，应该对比哪些配置和指标？", "kind": "answerable", "relevantChunks": ["RB-REDIS-001:s3:section:1", "RB-REDIS-001:s5:REDIS-02:1"], "rationale": "收集章节列实例差异与指标，REDIS-02要求从异常实例核对环境、配置与连接管理。" },
+    { "id": "r05", "category": "exact_error", "query": "写文件出现 No space left on device，可是磁盘还有剩余字节，要检查什么？", "kind": "answerable", "relevantChunks": ["RB-HOST-001:s2:section:1", "RB-HOST-001:s4:HOST-01:1", "RB-HOST-001:s5:HOST-02:1"], "rationale": "原文覆盖inode、正确挂载点及大量小文件，不能只看剩余字节。" },
+    { "id": "r06", "category": "differentiation", "query": "Permission denied 和只读文件系统报错能直接认定是磁盘满吗？", "kind": "answerable", "relevantChunks": ["RB-HOST-001:s2:section:1"], "rationale": "适用现象明确要求分别检查权限及挂载状态。" },
+    { "id": "r07", "category": "paraphrase", "query": "日志文件已经删掉了，占用的空间却没有回来，为什么还需要检查进程？", "kind": "answerable", "relevantChunks": ["RB-HOST-001:s6:HOST-03:1"], "rationale": "HOST-03解释打开的文件描述符可能使删除后的空间尚未释放。" },
+    { "id": "r08", "category": "differentiation", "query": "支付网关返回502，但应用没有收到同一个请求，该从哪里排查？", "kind": "answerable", "relevantChunks": ["RB-PAY-001:s4:PAY-01:1"], "rationale": "PAY-01区分网关上游连接失败和应用主动异常，要求检查实例健康及路由。" },
+    { "id": "r09", "category": "paraphrase", "query": "下单仍然成功但等待明显变长，怎么分清时间花在排队、数据库还是其他依赖？", "kind": "answerable", "relevantChunks": ["RB-ORDER-001:s4:ORDER-01:1", "RB-ORDER-001:s3:section:1"], "rationale": "ORDER-01按链路分解耗时，收集章节列出阶段耗时及请求记录。" },
+    { "id": "r10", "category": "conditions", "query": "新版本发布后异常，回退前怎样核对数据库结构和消息格式兼容性？", "kind": "answerable", "relevantChunks": ["RB-DEPLOY-001:s6:DEPLOY-03:1", "RB-DEPLOY-001:s7:section:1"], "rationale": "DEPLOY-03列兼容性及不可逆变更，操作条件要求负责人确认和验证计划。" },
+    { "id": "r11", "category": "multi_source", "query": "Redis不可用后PostgreSQL请求量和连接等待上升，如何核对回源影响与连接占用？", "kind": "answerable", "relevantChunks": ["RB-REDIS-001:s6:REDIS-03:1", "RB-DB-001:s5:DB-02:1"], "rationale": "REDIS-03给出需时序指标验证的回源关系，DB-02说明连接占用核对。" },
+    { "id": "r12", "category": "multi_source", "query": "支付服务发版后出现500，怎样对齐变更时间并比较新旧版本，避免直接认定新代码是根因？", "kind": "answerable", "relevantChunks": ["RB-PAY-001:s6:PAY-03:1", "RB-DEPLOY-001:s4:DEPLOY-01:1"], "rationale": "PAY-03与DEPLOY-01共同要求时间线、错误比例及新旧版本对比，不把时间接近当根因。" },
+    { "id": "r13", "category": "underspecified", "query": "系统出问题了，帮我看看。", "kind": "underspecified", "relevantChunks": [], "rationale": "缺少服务、错误和现象，不能标注特定故障片段；单独记录候选，不计入召回率。" },
+    { "id": "r14", "category": "out_of_corpus", "query": "Kafka消费者组频繁重平衡，需要检查哪些配置？", "kind": "no_evidence", "relevantChunks": [], "rationale": "当前六篇手册没有Kafka消费者组重平衡排障依据。" },
+    { "id": "r15", "category": "unrelated", "query": "番茄炒蛋应该先炒鸡蛋还是先炒番茄？", "kind": "no_evidence", "relevantChunks": [], "rationale": "生活问题不在故障手册范围。" }
+  ]
+}

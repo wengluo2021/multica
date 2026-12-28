@@ -5,6 +5,10 @@ import { createHandler } from "./handler.ts";
 import { fileURLToPath } from "node:url";
 import { loadRunbooks } from "./runbooks.ts";
 import { createKeywordSearch } from "./search-runbooks.ts";
+import { createModelSearch } from "./retrieval-service.ts";
+import { createAdviceService } from "./advice-service.ts";
+import { createDraftService } from "./drafts.ts";
+import { createTicketService } from "./tickets.ts";
 
 const host = process.env.INCIDENT_COPILOT_HOST || "127.0.0.1";
 const port = Number(process.env.INCIDENT_COPILOT_PORT || 8790);
@@ -15,6 +19,12 @@ if (Boolean(cert) !== Boolean(key)) throw new Error("Set both MULTICA_HOOK_TLS_C
 const workspaceId = process.env.INCIDENT_COPILOT_DEMO_WORKSPACE_ID;
 const searchOptions = workspaceId ? {
   workspaceId,
+  drafts: process.env.INCIDENT_COPILOT_DATABASE_URL ? createDraftService() : undefined,
+  tickets: process.env.INCIDENT_COPILOT_DATABASE_URL ? createTicketService() : undefined,
+  advise: createAdviceService(workspaceId,
+    fileURLToPath(new URL("../scripts/embedding-worker.py", import.meta.url))),
+  modelSearch: createModelSearch(workspaceId,
+    fileURLToPath(new URL("../scripts/embedding-worker.py", import.meta.url))),
   search: createKeywordSearch(await loadRunbooks(fileURLToPath(new URL("../runbooks/", import.meta.url)))),
 } : undefined;
 const handler = createHandler(process.env.MULTICA_SIGNING_SECRET || "", searchOptions);

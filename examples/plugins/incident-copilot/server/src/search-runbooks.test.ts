@@ -31,13 +31,19 @@ test("keyword retrieval on actual runbooks", async (t) => {
       }
     });
   }
-  await t.test("out-of-corpus and stop-word queries return explicit no-results", () => {
-    for (const query of ["蓝牙耳机无法配对", "请帮我一下", "zzunknownerrorzz", "95001"]) {
+  await t.test("absent terms and stop-word queries return explicit no-results", () => {
+    for (const query of ["请帮我一下", "zzunknownerrorzz", "95001"]) {
       const result = search({ query });
       assert.equal(result.status, "no_results", query);
       assert.deepEqual(result.results, []);
       assert.match(result.message, /未找到/);
     }
+  });
+  await t.test("generic lexical overlap is not semantic support for unrelated questions", () => {
+    const result = search({ query: "蓝牙耳机无法配对" });
+    assert.equal(result.status, "matched");
+    assert.ok(result.results.every((hit) => !hit.content.includes("蓝牙")));
+    assert.ok(result.results.some((hit) => hit.matchedTerms.includes("无法")));
   });
   await t.test("English case normalization and ASCII token boundaries", () => {
     assert.deepEqual(search({ query: "ETIMEDOUT" }), {

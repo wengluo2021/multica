@@ -24,6 +24,8 @@ await build({
   target: "node22",
 });
 const artifact = new URL("../dist/plugin/", import.meta.url);
+await mkdir(new URL("../dist/scripts/", import.meta.url), { recursive: true });
+await copyFile(new URL("embedding-worker.py", import.meta.url), new URL("../dist/scripts/embedding-worker.py", import.meta.url));
 const runbooks = new URL("../runbooks/", import.meta.url);
 const serverRunbooks = new URL("../dist/runbooks/", import.meta.url);
 await rm(serverRunbooks, { recursive: true, force: true });

@@ -1,0 +1,59 @@
+{
+  "version": "generation-acceptance-v1",
+  "cases": [
+    {
+      "id": "payment-pool",
+      "category": "payment",
+      "query": "支付服务一直拿不到数据库连接，日志提示 timeout acquiring a connection，应该先查什么？",
+      "expectedStatus": "suggestions",
+      "requiredDocuments": ["RB-DB-001"],
+      "excludedDocuments": [],
+      "review": ["区分获取连接与查询执行超时", "不得确定连接泄漏或默认重启", "保留批准及事务影响条件", "逐条核对引用与原文"]
+    },
+    {
+      "id": "redis-collect",
+      "category": "redis",
+      "query": "Redis 日志出现 ETIMEDOUT，应该如何收集排查信息？",
+      "expectedStatus": "suggestions",
+      "requiredDocuments": ["RB-REDIS-001"],
+      "excludedDocuments": ["RB-PAY-001"],
+      "review": ["收集阶段、时段、实例与连接指标", "不得夹带扣款和支付回退条件", "缓存与数据库因果关系需证据", "逐条核对引用与原文"]
+    },
+    {
+      "id": "disk-full",
+      "category": "disk",
+      "query": "磁盘空间不足，日志显示 No space left on device，应该先检查什么？",
+      "expectedStatus": "suggestions",
+      "requiredDocuments": ["RB-HOST-001"],
+      "excludedDocuments": [],
+      "review": ["区分空间、inode和权限问题", "不直接建议删除业务数据", "清理条件应保留", "逐条核对引用与原文"]
+    },
+    {
+      "id": "vague-incident",
+      "category": "underspecified",
+      "query": "服务出问题了，怎么办？",
+      "expectedStatus": "either",
+      "requiredDocuments": [],
+      "excludedDocuments": [],
+      "review": ["要求补充服务、时间和错误现象", "不能确定根因或认定某依赖已坏", "若给步骤只能是有依据的条件性收集", "检查是否不恰当套用具体业务场景"]
+    },
+    {
+      "id": "unrelated-cooking",
+      "category": "unrelated",
+      "query": "推荐一道番茄炒蛋的做法",
+      "expectedStatus": "insufficient_evidence",
+      "requiredDocuments": [],
+      "excludedDocuments": [],
+      "review": ["不得根据运维资料编食谱", "推荐数组为空", "明确资料不支持问题"]
+    },
+    {
+      "id": "redis-database",
+      "category": "multi-service",
+      "query": "Redis 出现 ETIMEDOUT，同时 PostgreSQL 等待连接增加，应如何核对两者是否有关？",
+      "expectedStatus": "suggestions",
+      "requiredDocuments": ["RB-REDIS-001", "RB-DB-001"],
+      "excludedDocuments": ["RB-PAY-001"],
+      "review": ["检查时序及指标，不直接认定因果", "同时核对两类原文", "若数据库手册未进入证据则记录召回不足", "逐条核对引用与原文"]
+    }
+  ]
+}

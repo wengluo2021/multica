@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "suite": "demo-retrieval-v1",
+  "execution": { "serial": true, "modes": ["keyword", "vector", "hybrid"], "limit": 5, "candidates": 10, "rrfK": 60, "corpus": "demo-runbooks", "repetitions": 1, "generation": false },
+  "inputs": {
+    "suiteSha256": "41d5ebed8041a437bc7d233edb833e66181607cd5fe8d0161820ef9791520b56",
+    "documents": [
+      { "documentId": "RB-DB-001", "source": "runbooks/database-pool-exhausted.md", "sha256": "b4c984479388a21cfc06ac6e4fecf1e45f155b9f6eafae44dad493d9f63348f4" },
+      { "documentId": "RB-DEPLOY-001", "source": "runbooks/deployment-errors.md", "sha256": "0f7f94d273fe56aff3e15484a9f192e3da82fadee58a3e44d0f4140bac2435a8" },
+      { "documentId": "RB-HOST-001", "source": "runbooks/disk-full.md", "sha256": "6bc4dc600faafd1908b33d5b5add910c296544ee4beddea4b9163abe0e84d8d6" },
+      { "documentId": "RB-ORDER-001", "source": "runbooks/order-api-slow.md", "sha256": "8204254d5d48320a8d7b4d935ee9a9739413f8b6240efdbca3de1825a619844f" },
+      { "documentId": "RB-PAY-001", "source": "runbooks/payment-5xx.md", "sha256": "f377d200734ce593846a203ffbcd0299bc75218b06b25086b9ad9aad2a6e1029" },
+      { "documentId": "RB-REDIS-001", "source": "runbooks/redis-timeout.md", "sha256": "9d1b34927d3f1cbac0a9f3ab6c7ac720922b5dd42fc3a26be25622e857c8e950" }
+    ],
+    "implementation": [
+      { "path": "server/src/runbooks.ts", "sha256": "44a3314088cc97076981f65d1a1c7f2676d8701902b2f6bca339050dd68c9830" },
+      { "path": "server/src/search-runbooks.ts", "sha256": "d07a2fcdcbbe24520c77abdac9239063258bf4df272905bbf0b51e15b097b7fd" },
+      { "path": "server/src/search-vector.ts", "sha256": "9dc7bc78e3e2787a6d82a7a6c5a179611cb05afb09ce826503f76ecf6b2ca59a" },
+      { "path": "server/src/search-hybrid.ts", "sha256": "bd14d0ab4a18a839778a08c6ab09b5d58b77617cd36395b828ccd5c59893ebdf" },
+      { "path": "server/src/rrf.ts", "sha256": "a6de2750c542381e0b462acbb4582581e49d11a41791c45a8244ad5a09a31f10" },
+      { "path": "server/src/embed-runbooks.ts", "sha256": "b6dde711878b8fb6239bc80ab2d93600ac15d3dc24fe631503b6c9a86facbbc2" },
+      { "path": "scripts/embedding-worker.py", "sha256": "2de4b3231d18b93e70f33823aa1162d450bdbeac22cace6bf4b56c173909b5d0" }
+    ],
+    "embeddingFingerprint": {
+      "model": "Xenova/bge-small-zh-v1.5",
+      "revision": "75c43b069aac4d136ba6bc1122f995fedcfd2781",
+      "quantization": "int8",
+      "processing": "document-cls-l2-v1;tokenizer=48cea5d44424912a6fd1ea647bf4fe50b55ab8b1e5879c3275f80e339e8fae26;ort=1.32.0;numpy=2.5.5;tokenizers=0.21.4",
+      "artifactSha256": "b9837c19ce154ff0726d398ee77abbc03a7faf0476c6f93016c84e531be7ebb5"
+    },
+    "queryInstruction": "为这个句子生成表示以用于检索相关文章：",
+    "queryProcessing": "query-instruction-cls-l2-v1",
+    "dimensions": 512,
+    "documentCount": 6,
+    "chunkCount": 54,
+    "eligibleChunkCount": 42
+  },
+  "protocol": {
+    "order": "mode-major: keyword r01-r15, then vector r01-r15, then hybrid r01-r15; await each result and artifact write",
+    "database": "All modes read the same verified database corpus, including keyword; compare raw documents, all chunk hashes and embedding fingerprints to the freeze before and after each mode. Stop on mismatch. No imports or writes to corpus during the run.",
+    "scope": "Resolve the configured demo workspace at runtime; use the same UUID for every mode and record it in the run manifest. Never include database credentials.",
+    "embedding": "CPU single thread, batch 1, CLS pooling and L2 normalization, 512-token maximum with no truncation; exact pgvector cosine distance, no ANN index or semantic threshold",
+    "timing": "One observation per query. Record model startup separately, query embedding plus retrieval time, and process total; record cache conditions as observed, not cold-start claims. One worker per mode, sequential requests; no simultaneous models or background checks.",
+    "metrics": "Answerable cases only: macro Recall@5 = mean(unique labeled chunks found / labeled chunks), top1 relevance = first chunk is labeled, Hit@5 = any labeled chunk found. Report per-case rankings and document coverage for multi-source cases. Missing cases are failures, not silently removed from denominators.",
+    "negativeCases": "r13 is underspecified; r14-r15 have no evidence. Report candidates, counts and status separately, excluded from Recall@5/top1/Hit@5. Nonempty nearest neighbors do not establish semantic support or refusal.",
+    "annotation": "Binary task-specific fragment relevance derived from the authored source, not observed rankings; rationales supplied. Labels are not an exhaustive claim about all useful context. Preserve v1 and create v2 for corrections or tuning; report this small public set as development comparison, not held-out accuracy.",
+    "artifacts": "Fresh results directory: copies and SHA256 of suite/config, database snapshot verification, runtime versions and implementation hashes, every raw ranking with scores/source/hashes/timings, errors, summary and separate manual review. Never overwrite a previous run.",
+    "generation": "Disabled. No provider calls, generation prompt, service-specific evidence routing or post-retrieval advice selection; those require a separate controlled comparison."
+  }
+}
