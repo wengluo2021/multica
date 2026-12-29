@@ -1,5 +1,28 @@
 # Evaluation inputs
 
+## Vector engine comparison
+
+`retrieval:benchmark-milvus` compares the existing pgvector path with a temporary
+Milvus Standalone service using the same corpus and query vectors. See the
+[benchmark and reproduction steps](milvus-exact-benchmark.md).
+
+## Advice v7 holdout
+
+The same scenarios are now a [v8 routing regression suite](generation-v8-routing.md).
+Use the recorded v7 runs for the pre-change holdout results.
+
+`pnpm --filter @multica/incident-copilot generation:eval --holdout` runs the
+[12 pre-labeled new scenarios](generation-holdout.v1.json) on advice v7 with
+the frozen 50-document corpus. See the [case-by-case review](generation-holdout.v1-review.md):
+the first run delivered 3/12; the second delivered 11/12, passed automatic
+checks on 7/12, and met the review criteria on 6/12. The two runs remain
+separate. These observations do not establish general accuracy.
+
+Add `--diagnostics` to record candidate replay, evidence selection, and timing
+milestones. The [diagnostic report](generation-v7-diagnostics.md) traces all four
+missing sources to pre-prompt routing and three observed timeouts to the wait
+for HTTP response headers.
+
 Advice v7 adds explicit required-condition IDs to generation requests (including
 conceptual questions), with unchanged strict output validation, and excludes
 subsystem/causal examples from first-stage clarification. Boundary run

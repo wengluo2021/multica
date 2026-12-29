@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { adviceResultSchema } from "../../shared/advice.ts";
+import { GenerationFailure } from "./generation-error.ts";
 
 export const generationSuiteSchema = z.object({
-  version: z.enum(["generation-acceptance-v1", "generation-acceptance-v2"]),
+  version: z.enum(["generation-acceptance-v1", "generation-acceptance-v2", "generation-holdout-v1"]),
   cases: z.array(z.object({ id: z.string().regex(/^[a-z][a-z0-9-]+$/), category: z.string(),
     query: z.string().min(2).max(500), expectedStatus: z.enum(["suggestions", "insufficient_evidence", "either"]),
     requiredDocuments: z.array(z.string()), excludedDocuments: z.array(z.string()),
@@ -47,6 +48,7 @@ export async function runGenerationCases(cases: GenerationCase[], execute: (fixt
     } catch (error) {
       // Deliberately exclude raw exception text, which may contain provider/configuration details.
       record = { failure: error instanceof Error ? error.name : "UnknownError" };
+      if (error instanceof GenerationFailure) record.failureCode = error.code;
     }
     await save(fixture, { ...record, wallMs: performance.now() - start,
       humanReview: { status: "pending", checklist: fixture.review } });

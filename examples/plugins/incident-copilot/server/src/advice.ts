@@ -5,14 +5,61 @@ import { chunkRunbook, type Runbook } from "./runbooks.ts";
 import { candidateKey } from "./rrf.ts";
 import { createKeywordSearch, queryTerms } from "./search-runbooks.ts";
 
-export const promptVersion = "incident-advice-v7";
+export const promptVersion = "incident-advice-v8";
 const maxEvidenceCharacters = 20_000;
 
 export class InvalidAdvice extends Error {}
 export class GenerationUnavailable extends Error {}
 
+type HitIdentity = { documentId: string; chunkId: string };
+export type AdviceSelectionTrace = {
+  services: string[]; routedDocuments: string[]; routed: HitIdentity[];
+  eligible: HitIdentity[]; selected: HitIdentity[]; evidenceDocuments: string[];
+  complementary?: { documentId: string; matchedTerms: string[] };
+};
+
+const supplementaryStopWords = new Set(["资料", "手册", "问题", "情况", "支持", "异常", "错误", "失败", "处理",
+  "核对", "影响", "系统", "实例", "服务", "信息", "建议", "需要", "时间", "记录", "原因", "依据", "历史",
+  "排查", "确认", "验证", "相关", "进行", "部分", "时候", "使用", "以后", "同时", "另外", "分别",
+  "本地", "解释", "定位", "限制", "期限", "分析", "说明"]);
+
+/** A fused hit can supplement one routed manual only with distinct, source-backed cues. */
+function complementaryDocument(result: z.infer<typeof hybridSearchResultSchema>, books: Runbook[], primary: string) {
+  // Punctuation and conjunctions alone often separate details of the same fault.
+  const topicBoundary = /[；;\n]|分别|与此同时|除此之外|另外|同时|另一方面|另一边|另一个(?:问题|故障|现象)|\b(?:separately|meanwhile|additionally)\b/i;
+  if (!topicBoundary.test(result.query)) return undefined;
+  const clauses = result.query.split(/[，。；！？,;!?\n]|与此同时|除此之外|另外|同时|以及/)
+    .map((clause) => queryTerms(clause).filter((term) => !supplementaryStopWords.has(term) && !/^\d+$/.test(term)))
+    .filter((terms) => terms.length >= 2);
+  if (clauses.length < 2) return undefined;
+  const index = new Map(books.map((book) => {
+    const topics = queryTerms([book.title, ...book.tags].join(" "));
+    const body = book.sections.filter((section) => ["适用现象", "排查步骤", "处理建议与操作条件"].includes(section.headingPath[1]))
+      .map((section) => book.raw.slice(section.startOffset, section.endOffset)).join(" ");
+    return [book.documentId, { topics: new Set(topics), terms: new Set([...topics, ...queryTerms(body)]) }];
+  }));
+  const primaryBook = books.find((book) => book.documentId === primary);
+  if (!primaryBook) return undefined;
+  const primaryTerms = new Set([...index.get(primary)!.terms, ...queryTerms(primaryBook.services.join(" "))]);
+  const frequency = new Map<string, number>();
+  for (const { terms } of index.values()) for (const term of terms) frequency.set(term, (frequency.get(term) ?? 0) + 1);
+  const candidates = [...new Set(result.results.map((hit) => hit.documentId))].flatMap((documentId) => {
+    const book = index.get(documentId);
+    if (documentId === primary || !book) return [];
+    const matchingClauses = clauses.map((terms) => terms.filter((term) => book.terms.has(term)));
+    const novel = [...new Set(matchingClauses.flat())].filter((term) => !primaryTerms.has(term));
+    const strong = novel.filter((term) => frequency.get(term)! <= (book.topics.has(term) ? 4 : 2));
+    const technicalAnchor = strong.some((term) => /^[a-z][a-z0-9_-]{3,}$/.test(term)
+      && matchingClauses.some((terms) => terms.length >= 2 && terms.includes(term)));
+    if (!strong.length || !(novel.length >= 2 || technicalAnchor)) return [];
+    return [{ documentId, matchedTerms: novel, strength: strong.reduce((score, term) => score + 1 / frequency.get(term)!, 0) }];
+  });
+  return candidates.sort((a, b) => b.strength - a.strength)[0];
+}
+
 /** Explicit service mentions are a narrow routing hint, not a semantic relevance classifier. */
-export function selectAdviceHits(result: z.infer<typeof hybridSearchResultSchema>, books: Runbook[]) {
+export function selectAdviceHits(result: z.infer<typeof hybridSearchResultSchema>, books: Runbook[],
+  observe?: (trace: Omit<AdviceSelectionTrace, "evidenceDocuments">) => void) {
   const query = result.query.normalize("NFKC").toLowerCase();
   const mentions = (name: string) => {
     const normalized = name.normalize("NFKC").toLowerCase().trim();
@@ -48,6 +95,9 @@ export function selectAdviceHits(result: z.infer<typeof hybridSearchResultSchema
     const book = best(books);
     if (book) documents.add(book.documentId);
   }
+  const primary = documents.size === 1 ? [...documents][0] : undefined;
+  const complementary = primary ? complementaryDocument(result, books, primary) : undefined;
+  if (complementary) documents.add(complementary.documentId);
   const routed = books.filter((book) => documents.has(book.documentId)).flatMap((book) =>
     createKeywordSearch([book])({ query: result.query, limit: 3 }).results);
   const candidates = [...result.results, ...routed.map((hit) => ({ ...hit, ranks: {}, score: hit.score }))];
@@ -55,12 +105,20 @@ export function selectAdviceHits(result: z.infer<typeof hybridSearchResultSchema
   // Reserve a slot for each represented, explicitly matched document before filling by rank.
   const representatives = documents.size ? eligible.filter((hit, index) =>
     eligible.findIndex((entry) => entry.documentId === hit.documentId) === index).slice(0, 3) : [];
+  if (complementary) representatives.sort((a, b) => Number(b.documentId === primary) - Number(a.documentId === primary));
   const keys = new Set(representatives.map(candidateKey));
   const hits = [...representatives, ...eligible.filter((hit) => !keys.has(candidateKey(hit)))].slice(0, 3);
+  if (observe) {
+    const identities = (entries: HitIdentity[]) => entries.map(({ documentId, chunkId }) => ({ documentId, chunkId }));
+    observe({ services: [...services], routedDocuments: [...documents], routed: identities(routed),
+      eligible: identities(eligible), selected: identities(hits), complementary: complementary && {
+        documentId: complementary.documentId, matchedTerms: complementary.matchedTerms } });
+  }
   return { hits, anchored };
 }
 
-export function prepareEvidence(result: z.infer<typeof hybridSearchResultSchema>, books: Runbook[]): Evidence[] {
+export function prepareEvidence(result: z.infer<typeof hybridSearchResultSchema>, books: Runbook[],
+  observe?: (trace: AdviceSelectionTrace) => void): Evidence[] {
   const chunks = books.flatMap((book) => chunkRunbook(book));
   const byId = new Map(chunks.map((chunk) => [candidateKey(chunk), chunk]));
   const selected = new Map<string, Evidence>();
@@ -69,13 +127,15 @@ export function prepareEvidence(result: z.infer<typeof hybridSearchResultSchema>
     if (selected.has(key)) return;
     selected.set(key, evidenceSchema.parse({ ...chunk, id: `E${selected.size + 1}`, purpose }));
   };
-  const { hits } = selectAdviceHits(result, books);
+  let selection: Omit<AdviceSelectionTrace, "evidenceDocuments"> | undefined;
+  const { hits } = selectAdviceHits(result, books, observe && ((trace) => { selection = trace; }));
   for (const hit of result.results) {
     const chunk = byId.get(candidateKey(hit));
     if (!chunk || chunk.content !== hit.content || chunk.contentHash !== hit.contentHash
       || chunk.documentHash !== hit.documentHash) throw new InvalidAdvice("Evidence snapshot mismatch");
   }
   const documentIds = [...new Set(hits.map((hit) => hit.documentId))].slice(0, 2);
+  if (selection) observe?.({ ...selection, evidenceDocuments: documentIds });
   for (const documentId of documentIds) {
     const hit = hits.find((entry) => entry.documentId === documentId)!;
     const chunk = byId.get(candidateKey(hit));

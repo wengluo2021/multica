@@ -7,6 +7,7 @@ import { adviceMessages, generateAdvice, prepareEvidence, selectAdviceHits, vali
 import { generationClient } from "./generation-client.ts";
 import { hybridSearchResultSchema } from "../../shared/hybrid-search.ts";
 import { fileURLToPath } from "node:url";
+import type { AdviceTimingEvent } from "./advice-diagnostics.ts";
 
 test("evidence includes exact source and conditions, rejects stale or oversized snapshots", async () => {
   const books = await loadRunbooks(fileURLToPath(new URL("../../runbooks/", import.meta.url)));
@@ -67,8 +68,10 @@ test("generation adapter sends bounded structured requests and rejects invalid p
       assert.equal(body.stream, false); assert.equal(body.response_format.type, "json_object");
       return response;
     };
-    const provider = generationClient();
+    const events: AdviceTimingEvent[] = [];
+    const provider = generationClient(undefined, (event) => events.push(event));
     assert.deepEqual(await provider.complete(adviceMessages("fixture", [])), { example: true });
+    assert.deepEqual(events.splice(0), ["generation:request", "generation:headers", "generation:body", "generation:decoded"]);
     process.env[keys[0]] = "https://api.deepseek.com/chat/completions";
     globalThis.fetch = async (_url, init) => {
       const body = JSON.parse(String(init?.body));
@@ -91,7 +94,9 @@ test("generation adapter sends bounded structured requests and rejects invalid p
     const controller = new AbortController();
     controller.abort();
     globalThis.fetch = async (_url, init) => { init?.signal?.throwIfAborted(); return new Response("{}"); };
+    events.length = 0;
     await assert.rejects(provider.complete(adviceMessages("fixture", []), controller.signal), /timeout/);
+    assert.deepEqual(events.splice(0), ["generation:request", "generation:workflow_timeout"]);
     const duringBody = new AbortController();
     globalThis.fetch = async () => new Response(new ReadableStream({
       start(stream) {
@@ -100,6 +105,7 @@ test("generation adapter sends bounded structured requests and rejects invalid p
       },
     }));
     await assert.rejects(provider.complete(adviceMessages("fixture", []), duringBody.signal), /timeout/);
+    assert.deepEqual(events, ["generation:request", "generation:headers", "generation:workflow_timeout"]);
     process.env[keys[0]] = "http://generation.example/chat/completions";
     assert.throws(() => generationClient(), /HTTPS/);
   } finally {
@@ -154,6 +160,30 @@ test("multi-service selection reserves database evidence beyond three Redis hits
   assert.ok(evidence.every((entry) => ["RB-DB-001", "RB-REDIS-001"].includes(entry.documentId)));
   assert.ok(!selectAdviceHits({ ...result, query: "Redis 超时" }, books).hits.some((hit) => hit.documentId === "RB-DB-001"));
   assert.ok(selectAdviceHits({ ...result, results: result.results.slice(0, 3) }, books).hits.some((hit) => hit.documentId === "RB-DB-001"));
+});
+
+test("complementary routing keeps a fused manual for a distinct cue without opening unrelated candidates", async () => {
+  const books = await loadRunbooks(fileURLToPath(new URL("../../runbooks/", import.meta.url)));
+  const result = (query: string, documents: string[]) => hybridSearchResultSchema.parse({
+    mode: "hybrid", query, status: "matched", message: "fixture", k: 60, candidates: 10,
+    branchCounts: { keyword: 0, vector: documents.length },
+    results: documents.map((documentId, index) => ({
+      ...createKeywordSearch(books.filter((book) => book.documentId === documentId))({ query: "确认 核对 恢复", limit: 1 }).results[0],
+      score: 1 / (61 + index), ranks: { vector: index + 1 },
+    })),
+  });
+  const manualIds = ["RB-DEPLOY-006", "RB-APP-006", "RB-DB-006"];
+  const query = "滚动发布时旧实例收到 SIGTERM，创建工单后没收到编号；请分别说明怎样排空和什么情况下可以补发。";
+  const withSecondary = prepareEvidence(result(query, manualIds), books);
+  assert.deepEqual(withSecondary.filter((entry) => entry.purpose === "conditions").map((entry) => entry.documentId), manualIds.slice(0, 2));
+  assert.ok(prepareEvidence(result(query, [manualIds[0], manualIds[2]]), books).every((entry) => entry.documentId === manualIds[0]));
+  const unsupported = "参考健康探针配置不当手册，startup probe 访问另一个端口。另外，手册能解释链接器 R_X86_64_PC32 重定位错误吗？";
+  const mixed = prepareEvidence(result(unsupported, ["RB-DEPLOY-004", "RB-NET-005", "RB-DB-001"]), books);
+  assert.deepEqual([...new Set(mixed.map((entry) => entry.documentId))], ["RB-DEPLOY-004"]);
+  const single = "一个编排实例的业务端口正常，但 startup probe 用另一个端口且报 connection refused。在放宽启动探针期限前先核对什么？";
+  assert.ok(prepareEvidence(result(single, ["RB-DEPLOY-004", "RB-DB-001"]), books).every((entry) => entry.documentId === "RB-DEPLOY-004"));
+  const unrelatedTopic = "PostgreSQL副本读到旧值，同时想分析CUDA张量保留；请分别说明现有资料能支持哪部分。";
+  assert.ok(prepareEvidence(result(unrelatedTopic, ["RB-DB-006", "RB-DB-002"]), books).every((entry) => entry.documentId === "RB-DB-006"));
 });
 
 test("collection and operation conditions cannot support causes; insufficient clarification stays neutral", async () => {

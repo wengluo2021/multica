@@ -6,6 +6,7 @@
   "scripts": {
     "generation:boundary": "node --env-file-if-exists=.env --experimental-strip-types server/src/evaluate-generation-cli.ts --boundary --version v2",
     "retrieval:benchmark": "node --env-file-if-exists=.env --experimental-strip-types server/src/benchmark-retrieval-cli.ts",
+    "retrieval:benchmark-milvus": "node --env-file-if-exists=.env --experimental-strip-types server/src/benchmark-milvus-cli.ts",
     "retrieval:ablate": "node --env-file-if-exists=.env --experimental-strip-types server/src/evaluate-ablation-cli.ts",
     "retrieval:eval": "node --env-file-if-exists=.env --experimental-strip-types server/src/evaluate-retrieval-cli.ts",
     "retrieval:check-freeze": "node --experimental-strip-types server/src/check-retrieval-freeze.ts",

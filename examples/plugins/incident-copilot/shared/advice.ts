@@ -29,7 +29,7 @@ export const generatedAdviceSchema = z.object({
 export const adviceResultSchema = z.object({
   query: z.string(), advice: generatedAdviceSchema,
   evidence: z.array(evidenceSchema).max(12),
-   model: z.string(), promptVersion: z.enum(["incident-advice-v1", "incident-advice-v2", "incident-advice-v3", "incident-advice-v4", "incident-advice-v5", "incident-advice-v6", "incident-advice-v7"]),
+    model: z.string(), promptVersion: z.enum(["incident-advice-v1", "incident-advice-v2", "incident-advice-v3", "incident-advice-v4", "incident-advice-v5", "incident-advice-v6", "incident-advice-v7", "incident-advice-v8"]),
   citationValidation: z.literal("references_only"),
   timings: z.object({ retrievalMs: z.number().nonnegative(), generationMs: z.number().nonnegative(),
     totalMs: z.number().nonnegative() }).optional(),

@@ -4,6 +4,14 @@
 
 ## 0. 本次调整：今天先完成平台准备
 
+### 最新任务交接（2026-12-29）
+
+第 51 节：v8 多主题选材已实现。四份缺失手册及各自操作条件均恢复，12 题回归自动通过；原边界 23/24，b16 缺字段，h08/h12 仍有 Kafka 位点语义错误。下一步可用独立新题看补选的语义边界。见[v8 回归报告](examples/plugins/incident-copilot/evals/generation-v8-routing.md)。
+
+第 50 节：定位完成。h09–h12 四份手册在融合前十，均被入模前路由滤掉；三次新观测超时全部发生在等待 HTTP 响应头时，触发 7 秒生成请求期限。下一项是改进多主题路由并另行验证。见[诊断报告](examples/plugins/incident-copilot/evals/generation-v7-diagnostics.md)。
+
+第 49 节：v7 新场景复核已完成。12 题预标注，两轮分别交付 3/12、11/12；第二轮 7 题自动通过，6 题达到逐题语义复核标准。三道多来源题均漏一份必需手册，另有 Kafka 位点解释错误和超时。下一步优先定位入模证据缺失阶段与超时；实际宿主验收仍等备案。见[逐题复核](examples/plugins/incident-copilot/evals/generation-holdout.v1-review.md)。
+
 ### 最新任务交接（2026-12-28）
 
 第47节最新：v7显式条件ID+中性阶段追问，原24边界/12回归本轮全部交付并自动过，74项含DB测试通过。b02/b06引导改善、b19条件正确，b06仍有重复问句；非稳定性或泛化证明。结果目录boundary-incident-advice-v7-2026-12-28T15-14-45-712Z/及generation-incident-advice-v7-2026-12-28T15-17-00-683Z/。下一项独立新场景复核/验收准备，原失败保留。
